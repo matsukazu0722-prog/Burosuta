@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ブロスタ ブラインドランキング（1〜10位）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background: radial-gradient(circle at top, #1b2852 0%, #090d1a 65%);
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-in {
+      animation: popIn 0.2s ease-out forwards;
+    }
+    .confetti-piece {
+      position: fixed;
+      top: -12px;
+      width: 10px;
+      height: 16px;
+      border-radius: 2px;
+      pointer-events: none;
+      z-index: 60;
+      animation: fall var(--dur, 1.8s) linear forwards;
+    }
+    @keyframes fall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(105vh) rotate(540deg); opacity: 0; }
+    }
+  </style>
+</head>
+<body class="h-dvh overflow-hidden text-slate-100 select-none">
+  <div class="mx-auto flex h-full max-w-6xl flex-col gap-2.5 p-2.5 sm:p-4">
+    <!-- ヘッダー -->
+    <header class="flex shrink-0 items-center justify-between gap-2 rounded-2xl border border-white/10 bg-slate-900/80 px-3 py-2 backdrop-blur">
+      <div class="flex min-w-0 items-center gap-2">
+        <span class="rounded-lg bg-amber-400 px-2 py-0.5 text-xs font-black text-slate-950">1-10</span>
+        <h1 class="truncate text-sm font-black tracking-wide sm:text-base">ブロスタ ブラインドランキング</h1>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button id="btnTopic" type="button" class="flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-bold hover:bg-white/10">
+          <i data-lucide="tag" class="h-3.5 w-3.5 text-amber-300"></i>
+          <span id="topicLabel" class="max-w-[110px] truncate sm:max-w-[200px]">強さランキング</span>
+        </button>
+        <button id="btnHistory" type="button" class="flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-bold hover:bg-white/10">
+          <i data-lucide="history" class="h-3.5 w-3.5 text-sky-300"></i>
+          <span class="hidden sm:inline">履歴</span>
+        </button>
+        <button id="btnReset" type="button" class="flex items-center gap-1 rounded-xl border border-rose-400/30 bg-rose-500/15 px-2.5 py-1.5 text-xs font-bold text-rose-200 hover:bg-rose-500/25">
+          <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
+          <span class="hidden sm:inline">リセット</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- メイン（PC: 2カラム / スマホ: 縦分割で1画面収め） -->
+    <main class="grid min-h-0 flex-1 grid-cols-1 gap-2.5 lg:grid-cols-12">
+      <!-- 抽選エリア -->
+      <section class="flex shrink-0 flex-col justify-between rounded-2xl border border-white/10 bg-slate-900/75 p-3 sm:p-4 lg:col-span-5 lg:h-full">
+        <div class="flex items-center justify-between text-xs text-slate-300">
+          <span>進行: <strong id="progressText" class="text-amber-300">0 / 10</strong></span>
+          <span>残りプール: <strong id="poolCountText" class="text-white">0</strong>体</span>
+        </div>
+
+        <div class="my-2 flex flex-1 flex-col items-center justify-center rounded-2xl border border-white/10 bg-slate-950/70 px-3 py-4 text-center">
+          <p class="text-[11px] font-bold tracking-widest text-amber-300/90">CURRENT BRAWLER</p>
+          <div id="currentBrawler" class="mt-1.5 min-h-[3.25rem] flex items-center justify-center text-2xl font-black tracking-tight text-white sm:text-3xl">
+            抽選ボタンを押そう
+          </div>
+          <p id="statusHint" class="mt-1 text-xs text-slate-400">
+            引いたキャラを右（下）の1〜10位の空欄に入れてね
+          </p>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button id="btnDraw" type="button" class="col-span-2 flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2.5 text-sm font-black text-slate-950 shadow-lg shadow-amber-400/20 hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-40">
+            <i data-lucide="shuffle" class="h-4 w-4"></i>
+            <span id="btnDrawLabel">キャラを引く</span>
+          </button>
+          <button id="btnSkip" type="button" class="flex items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-xs font-bold hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40">
+            <i data-lucide="skip-forward" class="h-4 w-4"></i>
+            <span>スキップ(<span id="skipLeft">1</span>)</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 1〜10位スロット -->
+      <section class="grid min-h-0 flex-1 grid-cols-2 grid-rows-5 gap-1.5 rounded-2xl border border-white/10 bg-slate-900/75 p-2.5 sm:gap-2 sm:p-3 lg:col-span-7 lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-5">
+        <!-- JSで1〜10位を生成 -->
+      </section>
+    </main>
+  </div>
+
+  <!-- お題変更モーダル -->
+  <div id="topicModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div class="pop-in w-full max-w-md rounded-2xl border border-white/15 bg-slate-900 p-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-black">お題を変更</h2>
+        <button data-close="topicModal" type="button" class="rounded-lg p-1 hover:bg-white/10">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+      <div id="presetTopics" class="mt-3 flex flex-wrap gap-1.5"></div>
+      <div class="mt-3 flex gap-2">
+        <input id="customTopicInput" type="text" maxlength="30" placeholder="自由にお題を入力" class="flex-1 rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-amber-400" />
+        <button id="btnSaveTopic" type="button" class="rounded-xl bg-amber-400 px-3.5 py-2 text-sm font-black text-slate-950 hover:bg-amber-300">決定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 履歴モーダル -->
+  <div id="historyModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div class="pop-in flex max-h-[80dvh] w-full max-w-md flex-col rounded-2xl border border-white/15 bg-slate-900 p-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-black">抽選履歴</h2>
+        <button data-close="historyModal" type="button" class="rounded-lg p-1 hover:bg-white/10">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+      <ul id="historyList" class="mt-3 flex-1 space-y-1.5 overflow-y-auto text-sm"></ul>
+    </div>
+  </div>
+
+  <!-- 完成モーダル -->
+  <div id="resultModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="pop-in flex max-h-[86dvh] w-full max-w-lg flex-col rounded-2xl border border-amber-300/30 bg-slate-900 p-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-xs font-bold text-amber-300">COMPLETE</p>
+          <h2 id="resultTopic" class="text-lg font-black">強さランキング</h2>
+        </div>
+        <button data-close="resultModal" type="button" class="rounded-lg p-1 hover:bg-white/10">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+      <ol id="resultList" class="mt-3 flex-1 space-y-1 overflow-y-auto rounded-xl border border-white/10 bg-slate-950/70 p-3 text-sm"></ol>
+      <div class="mt-3 grid grid-cols-2 gap-2">
+        <button id="btnCopyResult" type="button" class="flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 py-2.5 text-sm font-black text-slate-950 hover:bg-amber-300">
+          <i data-lucide="copy" class="h-4 w-4"></i>
+          <span>結果をコピー</span>
+        </button>
+        <button id="btnPlayAgain" type="button" class="flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/10 py-2.5 text-sm font-bold hover:bg-white/15">
+          <i data-lucide="refresh-cw" class="h-4 w-4"></i>
+          <span>もう一度遊ぶ</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト -->
+  <div id="toast" class="pointer-events-none fixed bottom-4 left-1/2 z-[70] -translate-x-1/2 rounded-full bg-slate-950/95 px-4 py-2 text-xs font-bold text-amber-200 opacity-0 shadow-xl ring-1 ring-amber-400/40 transition-opacity duration-200"></div>
+
+  <script>
+    const BRAWLERS = [
+      "シェリー", "ニタ", "コルト", "ブル", "ブロック", "エル・プリモ", "バーリー", "ポコ", "ローサ",
+      "ジェシー", "ダイナマイク", "ティック", "8ビット", "リコ", "ダリル", "ペニー", "カール", "ジャッキー", "ガス",
+      "ボウ", "Emz", "ストゥー", "エリザベス", "パム", "フランケン", "ビビ", "ビー", "ナーニ", "エドガー",
+      "グリフ", "グロム", "ボニー", "ゲイル", "コレット", "ベル", "アッシュ", "ローラ", "サム", "マンディ",
+      "メイジー", "ハンク", "パール", "ラリー&ローリー", "アンジェロ", "ベリー", "シェイド", "ミープル", "トランク", "ボルト",
+      "モーティス", "タラ", "ジーン", "MAX", "ミスターP", "スプラウト", "バイロン", "スクウィーク", "ルー", "ラフス",
+      "バズ", "ファング", "イヴ", "ジャネット", "オーティス", "バスター", "グレイ", "R-T", "ウィロー", "ダグ",
+      "チャック", "チャーリー", "ミコ", "メロディー", "リリー", "クランシー", "モー", "ジュジュ", "オーリー", "フィンクス",
+      "ルミ", "ジェヨン", "アリー", "ミナ", "ジギー", "ジジ", "グローウィー", "ナジア", "ダミアン", "スターノヴァ",
+      "ウェンディ", "コスモ", "ヴィンス", "レイ", "ルビー",
+      "スパイク", "クロウ", "レオン", "サンディ", "アンバー", "メグ", "サージ", "チェスター", "コーデリアス", "キット",
+      "ドラコ", "ケンジ", "ピアス", "ノリ", "サンダーフロッグ",
+      "カゼ", "シリウス"
+    ];
+
+    const PRESET_TOPICS = [
+      "強さランキング",
+      "使ってて楽しいキャラ",
+      "対面に来たら嫌なキャラ",
+      "見た目・キャラデザ好き",
+      "ガチバトル適正"
+    ];
+
+    const state = {
+      topic: PRESET_TOPICS[0],
+      slots: Array(10).fill(null),
+      pool: [],
+      current: null,
+      skipsLeft: 1,
+      history: []
+    };
+
+    const slotsContainer = document.querySelector("main section:last-of-type");
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.remove("opacity-0");
+      toast.classList.add("opacity-100");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => {
+        toast.classList.remove("opacity-100");
+        toast.classList.add("opacity-0");
+      }, 1800);
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove("hidden");
+      document.getElementById(id).classList.add("flex");
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add("hidden");
+      el.classList.remove("flex");
+    }
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function spawnConfetti() {
+      const colors = ["#fbbf24", "#38bdf8", "#f472b6", "#34d399", "#a78bfa"];
+      for (let i = 0; i < 36; i++) {
+        const piece = document.createElement("div");
+        piece.className = "confetti-piece";
+        piece.style.left = Math.random() * 100 + "vw";
+        piece.style.background = colors[i % colors.length];
+        piece.style.setProperty("--dur", (1.2 + Math.random() * 1.2).toFixed(2) + "s");
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 2600);
+      }
+    }
+
+    function getRankBadgeClass(rank) {
+      if (rank === 1) return "bg-amber-400 text-slate-950";
+      if (rank === 2) return "bg-slate-200 text-slate-950";
+      if (rank === 3) return "bg-amber-700 text-white";
+      return "bg-white/10 text-slate-200";
+    }
+
+    function renderSlots() {
+      slotsContainer.innerHTML = "";
+      for (let i = 0; i < 10; i++) {
+        const rank = i + 1;
+        const name = state.slots[i];
+        const canPlace = Boolean(state.current) && !name;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.disabled = !canPlace;
+        btn.className = [
+          "flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-left transition",
+          name
+            ? "border-amber-300/40 bg-slate-950/90 text-white"
+            : canPlace
+              ? "border-dashed border-amber-400/70 bg-amber-400/10 hover:bg-amber-400/20"
+              : "border-white/10 bg-slate-950/40 text-slate-500"
+        ].join(" ");
+
+        btn.innerHTML = `
+          <span class="flex min-w-0 items-center gap-2">
+            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-black ${getRankBadgeClass(rank)}">${rank}</span>
+            <span class="truncate text-sm font-bold ${name ? "text-white" : "text-slate-400"}">${name ?? "空欄"}</span>
+          </span>
+          <span class="shrink-0 text-[11px] font-bold text-amber-300">${canPlace ? "配置" : ""}</span>
+        `;
+
+        btn.addEventListener("click", () => placeAt(i));
+        slotsContainer.appendChild(btn);
+      }
+    }
+
+    function render() {
+      const filled = state.slots.filter(Boolean).length;
+      document.getElementById("topicLabel").textContent = state.topic;
+      document.getElementById("progressText").textContent = `${filled} / 10`;
+      document.getElementById("poolCountText").textContent = String(state.pool.length);
+      document.getElementById("skipLeft").textContent = String(state.skipsLeft);
+
+      const currentEl = document.getElementById("currentBrawler");
+      const hintEl = document.getElementById("statusHint");
+      const btnDraw = document.getElementById("btnDraw");
+      const btnSkip = document.getElementById("btnSkip");
+
+      if (filled === 10) {
+        currentEl.textContent = "ランキング完成！";
+        hintEl.textContent = "結果モーダルからコピーできます";
+        btnDraw.disabled = true;
+        btnSkip.disabled = true;
+      } else if (state.current) {
+        currentEl.textContent = state.current;
+        hintEl.textContent = "空いている順位ボタンを押して確定";
+        btnDraw.disabled = true;
+        btnSkip.disabled = state.skipsLeft <= 0;
+      } else {
+        currentEl.textContent = "抽選ボタンを押そう";
+        hintEl.textContent = "引いたキャラを1〜10位の空欄に入れてね";
+        btnDraw.disabled = state.pool.length === 0;
+        btnSkip.disabled = true;
+      }
+
+      renderSlots();
+    }
+
+    function drawBrawler() {
+      if (state.current || state.pool.length === 0) return;
+      const next = state.pool.pop();
+      state.current = next;
+      state.history.push({ name: next, action: "drawn" });
+      render();
+    }
+
+    function skipBrawler() {
+      if (!state.current || state.skipsLeft <= 0) return;
+      state.history[state.history.length - 1].action = "skipped";
+      state.skipsLeft -= 1;
+      state.current = null;
+      showToast("スキップしました");
+      render();
+    }
+
+    function placeAt(index) {
+      if (!state.current || state.slots[index]) return;
+      const placed = state.current;
+      state.slots[index] = placed;
+      state.history[state.history.length - 1].action = `${index + 1}位に配置`;
+      state.current = null;
+      render();
+
+      if (state.slots.every(Boolean)) {
+        openResultModal();
+        spawnConfetti();
+      }
+    }
+
+    function openResultModal() {
+      document.getElementById("resultTopic").textContent = state.topic;
+      const list = document.getElementById("resultList");
+      list.innerHTML = state.slots
+        .map((name, i) => `<li class="flex items-center justify-between rounded-lg bg-white/5 px-3 py-1.5"><span class="font-bold text-amber-300">${i + 1}位</span><span class="font-black text-white">${name}</span></li>`)
+        .join("");
+      openModal("resultModal");
+    }
+
+    function buildResultText() {
+      const lines = state.slots.map((name, i) => `${i + 1}位: ${name ?? "-"}`);
+      return `【ブロスタ ブラインドランキング】\nお題: ${state.topic}\n${lines.join("\n")}`;
+    }
+
+    function resetGame() {
+      state.slots = Array(10).fill(null);
+      state.pool = shuffle(BRAWLERS);
+      state.current = null;
+      state.skipsLeft = 1;
+      state.history = [];
+      closeModal("resultModal");
+      render();
+    }
+
+    // プリセットお題初期化
+    const presetContainer = document.getElementById("presetTopics");
+    PRESET_TOPICS.forEach((topic) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = topic;
+      b.className = "rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-bold hover:bg-amber-400 hover:text-slate-950";
+      b.addEventListener("click", () => {
+        state.topic = topic;
+        closeModal("topicModal");
+        render();
+      });
+      presetContainer.appendChild(b);
+    });
+
+    // イベント登録
+    document.getElementById("btnDraw").addEventListener("click", drawBrawler);
+    document.getElementById("btnSkip").addEventListener("click", skipBrawler);
+    document.getElementById("btnReset").addEventListener("click", () => {
+      resetGame();
+      showToast("リセットしました");
+    });
+    document.getElementById("btnPlayAgain").addEventListener("click", resetGame);
+
+    document.getElementById("btnTopic").addEventListener("click", () => {
+      document.getElementById("customTopicInput").value = state.topic;
+      openModal("topicModal");
+    });
+    document.getElementById("btnSaveTopic").addEventListener("click", () => {
+      const val = document.getElementById("customTopicInput").value.trim();
+      if (val) state.topic = val;
+      closeModal("topicModal");
+      render();
+    });
+
+    document.getElementById("btnHistory").addEventListener("click", () => {
+      const list = document.getElementById("historyList");
+      if (state.history.length === 0) {
+        list.innerHTML = `<li class="text-slate-400">まだ抽選履歴はありません。</li>`;
+      } else {
+        list.innerHTML = [...state.history]
+          .reverse()
+          .map((item) => `<li class="flex items-center justify-between rounded-lg bg-white/5 px-3 py-2"><span class="font-bold">${item.name}</span><span class="text-xs text-slate-300">${item.action}</span></li>`)
+          .join("");
+      }
+      openModal("historyModal");
+    });
+
+    document.getElementById("btnCopyResult").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(buildResultText());
+        showToast("結果をコピーしました");
+      } catch {
+        showToast("コピーに失敗しました");
+      }
+    });
+
+    document.querySelectorAll("[data-close]").forEach((btn) => {
+      btn.addEventListener("click", () => closeModal(btn.dataset.close));
+    });
+
+    lucide.createIcons();
+    resetGame();
+  </script>
+</body>
+</html>
